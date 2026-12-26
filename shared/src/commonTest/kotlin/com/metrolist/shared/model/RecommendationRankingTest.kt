@@ -93,4 +93,25 @@ class RecommendationRankingTest {
         assertTrue(result.take(8).any { it.id.startsWith("fav") })
         assertEquals(result.size, result.distinctBy { it.id }.size)
     }
+
+    @Test
+    fun buildRadioQueueRecommendationsExcludesUnavailableAndBlocked() {
+        val songs =
+            listOf(
+                song("ok1", "ArtA"),
+                song("dead", "ArtB", unavailable = true),
+                song("blocked", "ArtC"),
+                song("queued", "ArtD"),
+                song("ok2", "ArtE"),
+            )
+        val result =
+            buildRadioQueueRecommendations(
+                songs = songs,
+                queuedSongIds = setOf("queued"),
+                generatedQueueSourceTitle = "Auto-mix",
+                isBlocked = { it.id == "blocked" },
+            )
+        assertEquals(listOf("ok1", "ok2"), result.map { it.id })
+        assertTrue(result.all { it.queueSourceTitle == "Auto-mix" })
+    }
 }

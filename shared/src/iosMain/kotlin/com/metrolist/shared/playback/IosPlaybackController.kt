@@ -51,6 +51,7 @@ import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -2930,11 +2931,12 @@ internal class IosPlaybackController(
                 val excludedIds =
                     (player.songQueue.value + activeQueue + retainedSuggestions).mapTo(mutableSetOf()) { it.id } +
                         setOfNotNull(seedSongId, player.currentSong.value?.id, pendingPlayback.value?.song?.id)
+                val blocked = BlockedContent.feedSnapshot()
                 buildRadioQueueRecommendations(
                     songs,
                     excludedIds,
                     QUEUE_SOURCE_AUTO_MIX,
-                    { false },
+                    blocked::isBlocked,
                     songsOnly = recommendationsSongsOnly,
                 )
             },

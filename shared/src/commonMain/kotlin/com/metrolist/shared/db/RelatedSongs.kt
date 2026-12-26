@@ -18,7 +18,7 @@ suspend fun MusicDatabase.recordRelatedSongs(
     if (dao.hasRelatedSongs(songId)) return
     val related =
         fetchRadio(songId)
-            .filter { it.id.isNotBlank() && it.id != songId && !it.isNonMusicalVideo && !it.isPodcast }
+            .filter { it.id.isNotBlank() && it.id != songId && !it.isUnavailable && !it.isNonMusicalVideo && !it.isPodcast }
             .distinctBy { it.id }
             .take(RELATED_SONGS_LIMIT)
     if (related.isEmpty()) return

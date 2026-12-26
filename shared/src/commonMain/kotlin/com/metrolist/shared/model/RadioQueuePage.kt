@@ -69,6 +69,7 @@ fun buildRadioQueueRecommendations(
     songs
         .asSequence()
         .filter { it.id.isNotBlank() }
+        .filterNot(SongItem::isUnavailable)
         .filterNot { songsOnly && (it.isVideoSong || it.isPodcast) }
         .filterNot(isBlocked)
         .filterNot { it.id in queuedSongIds }

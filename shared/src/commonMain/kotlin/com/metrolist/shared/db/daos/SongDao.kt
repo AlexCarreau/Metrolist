@@ -311,9 +311,10 @@ interface SongDao {
               FROM event
               GROUP BY songId
               HAVING SUM(timestamp < (:now - 86400000 * 30 * 1)) > 0
-              ORDER BY oldPlayTime) AS t
+              ORDER BY oldPlayTime DESC) AS t
                  JOIN song on song.id = t.eid
         WHERE 0.2 * t.oldPlayTime > t.newPlayTime
+          AND song.isUnavailable = 0
         LIMIT 100
     """,
     )
