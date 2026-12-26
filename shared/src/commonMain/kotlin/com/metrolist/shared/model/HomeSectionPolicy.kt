@@ -67,7 +67,7 @@ private fun String.containsHeardInShortsToken(): Boolean {
         if (beforeOk && afterOk) return true
         start = lower.indexOf("shorts", start + 1)
     }
-    return "ショート" in this || "쇼츠" in this || "शॉर्ट्स" in this
+    return "ショート" in this || "쇼츠" in this || "शॉर्ट्स" in this || "шортс" in lower
 }
 
 fun canonicalHomeItemId(item: YTItem): String {

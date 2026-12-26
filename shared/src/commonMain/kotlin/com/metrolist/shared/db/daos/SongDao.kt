@@ -246,8 +246,9 @@ interface SongDao {
               WHERE songId IN (SELECT songId
                          FROM (SELECT songId
                                FROM event
-                               ORDER BY ROWID DESC
-                               LIMIT 5)
+                               WHERE playTimeKnown = 0 OR playTime >= 30000
+                               ORDER BY timestamp DESC, id DESC
+                               LIMIT 8)
                          UNION
                          SELECT songId
                          FROM (SELECT songId
@@ -255,7 +256,14 @@ interface SongDao {
                                WHERE timestamp > :now - 86400000 * 7
                                GROUP BY songId
                                ORDER BY SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) DESC
-                               LIMIT 5)
+                               LIMIT 6)
+                         UNION
+                         SELECT id
+                         FROM (SELECT id
+                               FROM song
+                               WHERE liked = 1
+                               ORDER BY COALESCE(likedDate, 0) DESC
+                               LIMIT 10)
                          UNION
                          SELECT id
                          FROM (SELECT id
@@ -264,7 +272,8 @@ interface SongDao {
                                LIMIT 10))
               GROUP BY relatedSongId) map
                  JOIN song ON song.id = map.relatedSongId
-        ORDER BY referredCount DESC
+        WHERE song.isUnavailable = 0
+        ORDER BY referredCount DESC, song.totalPlayTime ASC
         LIMIT 100
     """,
     )
@@ -772,13 +781,11 @@ interface SongDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT *
-              FROM related_song_map
-              GROUP BY relatedSongId) map
-                 JOIN
-             song
-             ON song.id = map.relatedSongId
-        WHERE songId = :songId
+        FROM related_song_map map
+                 JOIN song ON song.id = map.relatedSongId
+        WHERE map.songId = :songId
+          AND song.isUnavailable = 0
+        GROUP BY song.id
         """,
     )
     suspend fun relatedSongs(songId: String): List<Song>

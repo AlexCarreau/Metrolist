@@ -43,6 +43,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isPodcastChip
 import com.metrolist.shared.model.isQuickPicksSection
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
+import com.metrolist.shared.model.primaryArtistKey
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.withoutRegionalCharts
 import com.metrolist.shared.settings.AiSlopBlocklist
@@ -2838,8 +2839,9 @@ internal fun HomeViewModel.HomeUiState.withoutHiddenHomeItems(filter: HomeConten
     )
 
 /**
- * Classic (13.x) Quick picks: songs related to what you played recently plus a few forgotten
- * favourites, all from the local listening history, shuffled.
+ * Local Quick picks: preserves relevance order from related-song seeds with light
+ * banded variety, enforces artist diversity, filters unavailable tracks, and blends
+ * in a few forgotten favourites.
  */
 internal fun classicQuickPicks(
     localQuickPicks: List<SongItem>,
@@ -2851,12 +2853,54 @@ internal fun classicQuickPicks(
     fun music(songs: List<SongItem>): List<SongItem> =
         BlockedContent
             .filterSongs(songs, blocked)
-            .filterNot { it.isPodcast || it.isNonMusicalVideo || canonicalHomeItemId(it) in excludedIds }
+            .filterNot { it.isUnavailable || it.isPodcast || it.isNonMusicalVideo || canonicalHomeItemId(it) in excludedIds }
 
-    return (music(localQuickPicks) + music(localForgottenFavorites).take(8))
-        .distinctBy { it.id }
-        .shuffled()
-        .take(20)
+    val primary =
+        music(localQuickPicks)
+            .distinctBy { it.id }
+            .chunked(4)
+            .flatMap { it.shuffled() }
+    val forgotten =
+        music(localForgottenFavorites)
+            .distinctBy { it.id }
+            .filterNot { fav -> primary.any { it.id == fav.id } }
+            .shuffled()
+            .take(6)
+
+    // Interleave a forgotten favourite every 4th track so discovery stays balanced.
+    val blended = ArrayList<SongItem>(primary.size + forgotten.size)
+    var primaryIndex = 0
+    var forgottenIndex = 0
+    while (primaryIndex < primary.size || forgottenIndex < forgotten.size) {
+        val insertForgotten =
+            forgottenIndex < forgotten.size &&
+                (primaryIndex >= primary.size || (blended.size + 1) % 4 == 0)
+        if (insertForgotten) {
+            blended.add(forgotten[forgottenIndex++])
+        } else {
+            blended.add(primary[primaryIndex++])
+        }
+    }
+
+    // Cap each primary artist at 2 tracks in the 20-song shelf before falling back to overflow.
+    val artistCounts = mutableMapOf<String, Int>()
+    val diverse = mutableListOf<SongItem>()
+    val overflow = mutableListOf<SongItem>()
+    for (song in blended) {
+        val key = song.primaryArtistKey()
+        if (key == null) {
+            diverse.add(song)
+        } else {
+            val count = artistCounts[key] ?: 0
+            if (count < 2) {
+                artistCounts[key] = count + 1
+                diverse.add(song)
+            } else {
+                overflow.add(song)
+            }
+        }
+    }
+    return (diverse + overflow).distinctBy { it.id }.take(20)
 }
 
 private fun preferredQuickPicks(

@@ -23,7 +23,41 @@ fun varyRadioRecommendations(
     songs: List<SongItem>,
     classic: Boolean,
     random: Random = Random.Default,
-): List<SongItem> = if (classic) songs else songs.shuffled(random)
+): List<SongItem> {
+    if (classic || songs.size <= 2) return songs
+    // Keep YouTube Music's relevance bands intact instead of fully shuffling away top matches.
+    val banded =
+        songs
+            .chunked(4)
+            .flatMap { window -> window.shuffled(random) }
+    return spreadByPrimaryArtist(banded)
+}
+
+internal fun SongItem.primaryArtistKey(): String? =
+    artists
+        .firstOrNull { !it.id.isNullOrBlank() || it.name.isNotBlank() }
+        ?.let { artist -> artist.id?.takeIf(String::isNotBlank) ?: artist.name.trim().lowercase() }
+
+internal fun spreadByPrimaryArtist(songs: List<SongItem>): List<SongItem> {
+    if (songs.size <= 2) return songs
+    val remaining = songs.toMutableList()
+    val result = ArrayList<SongItem>(songs.size)
+    var lastArtistKey: String? = null
+    while (remaining.isNotEmpty()) {
+        val nextIndex =
+            if (lastArtistKey == null) {
+                0
+            } else {
+                // Prefer the highest-ranked remaining song from a different artist within a short lookahead.
+                val searchLimit = minOf(remaining.size, 6)
+                (0 until searchLimit).firstOrNull { idx -> remaining[idx].primaryArtistKey() != lastArtistKey } ?: 0
+            }
+        val picked = remaining.removeAt(nextIndex)
+        result.add(picked)
+        lastArtistKey = picked.primaryArtistKey()
+    }
+    return result
+}
 
 fun buildRadioQueueRecommendations(
     songs: List<SongItem>,
