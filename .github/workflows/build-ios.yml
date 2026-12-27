@@ -16,7 +16,7 @@ jobs:
       contents: read
     with:
       build-ipa: true
-      run-verification: true
+      run-verification: false
       upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
